@@ -1,92 +1,115 @@
-window.addEventListener('DOMContentLoaded', function(event) {
-  websdkready();
+window.addEventListener('DOMContentLoaded', function() {
+  initializeMeeting();
 });
 
-function websdkready() {
+function initializeMeeting() {
   var testTool = window.testTool;
-  var tmpArgs = testTool.parseQuery();
-  
-  // Parse meeting parameters from URL
+  var params = testTool.parseQuery();
+
+  // Validate required parameters
+  if (!params.mn || !params.signature || !params.sdkKey) {
+    showError('Missing required meeting parameters. Please generate a new meeting link.');
+    return;
+  }
+
+  // Parse meeting configuration from URL
   var meetingConfig = {
-    sdkKey: tmpArgs.sdkKey,
-    meetingNumber: tmpArgs.mn,
-    userName: tmpArgs.name || "frank",
-    passWord: tmpArgs.pwd,
-    leaveUrl: "/index.html",
-    role: parseInt(tmpArgs.role, 10) || 0,
-    userEmail: tmpArgs.email || "",
-    lang: tmpArgs.lang || "en-US",
-    signature: tmpArgs.signature || "",
-    china: tmpArgs.china === "1",
+    sdkKey: params.sdkKey,
+    meetingNumber: params.mn,
+    userName: params.name ? testTool.b64DecodeUnicode(params.name) : 'Guest',
+    password: params.pwd || '',
+    leaveUrl: '/index.html',
+    role: parseInt(params.role, 10) || 0,
+    userEmail: params.email ? testTool.b64DecodeUnicode(params.email) : '',
+    lang: params.lang || 'en-US',
+    signature: params.signature,
+    china: params.china === '1'
   };
 
-  // Initialize Zoom SDK with new approach
+  // Initialize Zoom SDK
   ZoomMtg.preLoadWasm();
   ZoomMtg.prepareWebSDK();
 
-  // Begin joining the meeting
-  function startMeeting(signature) {
-    // Make the Zoom meeting root element visible
-    if (document.getElementById('zmmtg-root')) {
-      document.getElementById('zmmtg-root').style.display = 'block';
+  // Set up event listeners before joining
+  setupEventListeners();
+
+  // Start the meeting
+  startMeeting(meetingConfig);
+
+  function startMeeting(config) {
+    var rootElement = document.getElementById('zmmtg-root');
+    if (rootElement) {
+      rootElement.style.display = 'block';
     }
-    
+
     ZoomMtg.init({
-      leaveUrl: meetingConfig.leaveUrl,
+      leaveUrl: config.leaveUrl,
       patchJsMedia: true,
       leaveOnPageUnload: true,
-      success: function () {
-        // Load language
-        ZoomMtg.i18n.load(meetingConfig.lang);
-        ZoomMtg.i18n.reload(meetingConfig.lang);
-        
-        // Join the meeting
+      success: function() {
+        ZoomMtg.i18n.load(config.lang);
+        ZoomMtg.i18n.reload(config.lang);
+
         ZoomMtg.join({
-          meetingNumber: meetingConfig.meetingNumber,
-          userName: meetingConfig.userName,
-          signature: signature,
-          sdkKey: meetingConfig.sdkKey,
-          userEmail: meetingConfig.userEmail,
-          passWord: meetingConfig.passWord,
-          success: function (res) {
-            console.log("Successfully joined the meeting", res);
-            // Get attendees list
-            ZoomMtg.getAttendeeslist({});
-            // Get current user info
-            ZoomMtg.getCurrentUser({
-              success: function (res) {
-                console.log("Current user info:", res.result.currentUser);
-              },
-            });
+          meetingNumber: config.meetingNumber,
+          userName: config.userName,
+          signature: config.signature,
+          sdkKey: config.sdkKey,
+          userEmail: config.userEmail,
+          passWord: config.password,
+          success: function(res) {
+            console.log('Successfully joined meeting');
           },
-          error: function (res) {
-            console.log("Failed to join the meeting", res);
-          },
+          error: function(res) {
+            console.error('Failed to join meeting:', res);
+            showError('Failed to join meeting: ' + (res.errorMessage || 'Unknown error'));
+          }
         });
       },
-      error: function (res) {
-        console.log("Failed to initialize Zoom SDK", res);
-      },
+      error: function(res) {
+        console.error('Failed to initialize Zoom SDK:', res);
+        showError('Failed to initialize Zoom SDK: ' + (res.errorMessage || 'Unknown error'));
+      }
     });
   }
-  
-  // Set up meeting event listeners
-  ZoomMtg.inMeetingServiceListener('onUserJoin', function (data) {
-    console.log('User joined:', data);
-  });
 
-  ZoomMtg.inMeetingServiceListener('onUserLeave', function (data) {
-    console.log('User left:', data);
-  });
+  function setupEventListeners() {
+    ZoomMtg.inMeetingServiceListener('onUserJoin', function(data) {
+      console.log('User joined:', data);
+    });
 
-  ZoomMtg.inMeetingServiceListener('onUserIsInWaitingRoom', function (data) {
-    console.log('User in waiting room:', data);
-  });
+    ZoomMtg.inMeetingServiceListener('onUserLeave', function(data) {
+      console.log('User left:', data);
+    });
 
-  ZoomMtg.inMeetingServiceListener('onMeetingStatus', function (data) {
-    console.log('Meeting status changed:', data);
-  });
+    ZoomMtg.inMeetingServiceListener('onUserIsInWaitingRoom', function(data) {
+      console.log('User in waiting room:', data);
+    });
 
-  // Start the meeting with the signature from URL parameters
-  startMeeting(meetingConfig.signature);
+    ZoomMtg.inMeetingServiceListener('onMeetingStatus', function(data) {
+      console.log('Meeting status:', data);
+      if (data.meetingStatus === 3) {
+        // Meeting ended
+        window.location.href = '/index.html';
+      }
+    });
+  }
+
+  function showError(message) {
+    var rootElement = document.getElementById('zmmtg-root');
+    if (rootElement) {
+      rootElement.innerHTML = '<div style="padding: 50px; text-align: center;">' +
+        '<h2 style="color: #d9534f;">Error</h2>' +
+        '<p>' + escapeHtml(message) + '</p>' +
+        '<a href="/index.html" class="btn btn-primary">Back to Home</a>' +
+        '</div>';
+      rootElement.style.display = 'block';
+    }
+  }
+
+  function escapeHtml(text) {
+    var div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
 }
