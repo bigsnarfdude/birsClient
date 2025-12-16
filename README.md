@@ -1,27 +1,17 @@
 # BIRS Zoom Web Client
 
-```
-1. bash one liner based on calling webSDK from Zoom
-get file | parse meetingid password | open "link to zoom"
-
-
-
-2. project from zoom (NOTE: need to publish to zoom marketplace and client needs approval from zoom to join meetings in other workplace spaces)
-https://github.com/zoom/meetingsdk-headless-linux-sample
-```
-
-A browser-based Zoom meeting client built with the Zoom Web SDK.
+A browser-based Zoom meeting client built with the Zoom Web SDK 2.18.0.
 
 ## Overview
 
-This application allows users to join Zoom meetings directly from a web browser without installing the Zoom desktop client. It's built using the Zoom Web SDK version 2.18.0.
+This application allows users to join Zoom meetings directly from a web browser without installing the Zoom desktop client.
 
 ## Prerequisites
 
 - Node.js (v14 or higher)
 - npm (v6 or higher)
 - A Zoom Developer account
-- SDK Key and Secret from the Zoom Marketplace
+- SDK Key and Secret from the [Zoom Marketplace](https://marketplace.zoom.us/)
 
 ## Setup
 
@@ -35,31 +25,27 @@ cd birsClient
 ### 2. Install Dependencies
 
 ```bash
-npm install express cors body-parser
+npm install
 ```
 
-### 3. Configure Your Zoom Credentials
+### 3. Configure Environment Variables
 
-Edit the `server.js` file to add your Zoom SDK credentials:
+Set your Zoom SDK credentials as environment variables:
 
-```javascript
-const SDK_KEY = 'YOUR_SDK_KEY';
-const SDK_SECRET = 'YOUR_SDK_SECRET';
+```bash
+export ZOOM_SDK_KEY="your_sdk_key_here"
+export ZOOM_SDK_SECRET="your_sdk_secret_here"
 ```
 
-Also update the `index.js` file to include your SDK Key:
-
-```javascript
-var sdkKey = "YOUR_SDK_KEY";
-```
+For production, use a `.env` file or your deployment platform's secrets management.
 
 ### 4. Start the Server
 
 ```bash
-node server.js
+npm start
 ```
 
-This will start the server on port 4000.
+The server will start on port 4000 (or the port specified in the `PORT` environment variable).
 
 ### 5. Access the Application
 
@@ -73,60 +59,83 @@ http://localhost:4000
 
 1. Enter your display name
 2. Enter the Zoom meeting number
-3. Enter the meeting password if required
-4. Click on the generated meeting link to join
+3. Enter the meeting password (if required)
+4. Click "Join" to generate a meeting link
+5. Click the generated link to join the meeting
 
 ## Project Structure
 
 ```
 birsClient/
 ├── app/                  # Frontend web application
-│   ├── js/               # JavaScript files
-│   │   ├── index.js      # Entry point handling form input
+│   ├── js/
+│   │   ├── index.js      # Landing page logic
 │   │   ├── meeting.js    # Zoom meeting initialization
-│   │   ├── tool.js       # Utility functions
-│   │   └── vconsole.min.js # Console debugging tool
-│   ├── index.html        # Landing page with meeting form
+│   │   └── tool.js       # Utility functions
+│   ├── index.html        # Landing page
 │   └── meeting.html      # Zoom meeting page
-└── server.js             # Backend for Zoom SDK authentication
+├── server.js             # Express server with signature generation
+├── package.json          # Dependencies and scripts
+└── README.md
 ```
+
+## API Endpoints
+
+### POST /api/signature
+
+Generates a Zoom SDK signature for joining meetings.
+
+**Request body:**
+```json
+{
+  "meetingNumber": "1234567890",
+  "role": 0
+}
+```
+
+**Response:**
+```json
+{
+  "signature": "...",
+  "sdkKey": "..."
+}
+```
+
+### GET /api/health
+
+Health check endpoint.
 
 ## Security Notes
 
-- Always generate Zoom SDK signatures on the server-side
+- SDK signatures are generated server-side to protect your SDK Secret
 - Never expose your SDK Secret in client-side code
 - Use HTTPS in production environments
+- Consider adding rate limiting for the signature endpoint
 
-## Customization
+## Browser Compatibility
 
-### Meeting Parameters
-
-Default meeting parameters can be customized in `index.js`:
-
-```javascript
-var DISPLAY_NAME = "YourName";
-var MEETING_NUMBER = 1234567890; 
-var MEETING_PASSWORD = 'yourpassword';
-```
-
-### Localization
-
-The application supports different languages. Modify the language in the dropdown menu or change the default in `index.js`:
-
-```javascript
-document.getElementById("meeting_lang").value = "fr-FR"; // For French
-```
+The Zoom Web SDK works best in:
+- Chrome (recommended)
+- Firefox
+- Microsoft Edge (Chromium-based)
 
 ## Troubleshooting
 
-### Common Issues
+### "Server configuration error" message
 
-- **"Invalid Signature" error**: Check that your SDK Key and Secret are correct and that your server is generating signatures properly.
+Ensure `ZOOM_SDK_KEY` and `ZOOM_SDK_SECRET` environment variables are set.
 
-- **Audio/Video not working**: Ensure your browser has the necessary permissions to access your camera and microphone.
+### "Invalid Signature" error
 
-- **Browser Compatibility**: The Zoom Web SDK works best in Chrome, Firefox, and the new Microsoft Edge.
+- Verify your SDK Key and Secret are correct
+- Check that the meeting number is valid
+- Ensure your Zoom SDK app is properly configured in the Marketplace
+
+### Audio/Video not working
+
+- Ensure your browser has permissions to access camera and microphone
+- Check that you're using HTTPS (required for media access in most browsers)
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+MIT License - see the LICENSE file for details.
